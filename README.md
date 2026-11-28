@@ -6,6 +6,7 @@ Projeto Integrado Multidisciplinar (PIM II, ADS): sistema de triagem e cubagem d
 | --- | --- |
 | `Executar codigo/triagem.c` | Módulo de triagem em C (Apêndice A do trabalho), sem alterações |
 | `Executar codigo/banco_sig_logitech.sql` | Script do banco PostgreSQL (Apêndice B), sem alterações |
+| `Dados/dados_ficticios.sql` | Dados fictícios de demonstração (clientes, frota, viagens, 23 encomendas e histórico) |
 | `Frontend/` | Painel web: usa o `triagem.exe` para os cálculos e consulta o banco |
 | `Aplicativo/SIG-LogiTech.cpp` | Aplicativo que abre o painel numa janela própria, sem navegador |
 | `instalar.ps1` | Prepara um computador novo (Node.js + PostgreSQL + banco) |
@@ -32,7 +33,7 @@ Requisitos: Windows 10 ou 11, internet na primeira vez e um compilador C/C++
    ```
 
    Ele instala o Node.js (se faltar), baixa o PostgreSQL 16 oficial para `%USERPROFILE%\PostgreSQL16`
-   e cria o banco `sig_logitech` com o script do Apêndice B.
+   e cria o banco `sig_logitech` com o script do Apêndice B e os dados fictícios.
 
 4. Abra o **`SIG-LogiTech.exe`**. Ele liga o banco e o servidor sozinho e desliga os dois quando a janela é fechada.
 
@@ -58,6 +59,20 @@ cd "Executar codigo"; .\triagem.exe
 
 Caso de teste do trabalho (Tabela 10): código `LT908172635BR`, 18,5 kg, 60 × 50 × 40 cm, doca 2.
 Resultado esperado: peso cubado 36,00 kg, frete R$ 137,00, doca 2, baia 1.
+
+## Dados fictícios
+
+`Dados/dados_ficticios.sql` complementa o banco com dados inventados para demonstração: 20 clientes,
+4 centros de distribuição, 6 motoristas, 6 veículos, 6 viagens (planejada, em trânsito, concluída e cancelada)
+e 23 encomendas com histórico de rastreio. O frete segue as regras do `triagem.c`. CPFs e CNPJs têm
+dígito verificador inválido de propósito, para não coincidirem com documentos reais.
+
+O `instalar.ps1` carrega esses dados ao criar o banco. Para carregar num banco já existente
+(somente uma vez, depois do script do Apêndice B):
+
+```powershell
+& "$env:USERPROFILE\PostgreSQL16\pgsql\bin\psql.exe" -h localhost -U postgres -d sig_logitech -f Dados\dados_ficticios.sql
+```
 
 ## Compilar
 

@@ -212,7 +212,7 @@ api("/api/triagem").then(aplicarEstado).catch((e) => mostrarErro(e.message));
 
 // ---------- Banco ----------
 const NOMES_STATUS = {
-  EM_TRIAGEM: ["Em triagem", "triagem"], EM_TRANSITO: ["Em trânsito", "transito"], ENTREGUE: ["Entregue", "ok"],
+  EM_TRIAGEM: ["Em triagem", "triagem"], EM_TRANSITO: ["Em trânsito", "transito"], SAIU_PARA_ENTREGA: ["Saiu para entrega", "transito"], ENTREGUE: ["Entregue", "ok"],
   PLANEJADA: ["Planejada", ""], CONCLUIDA: ["Concluída", "ok"], CANCELADA: ["Cancelada", "erro"],
   DISPONIVEL: ["Disponível", "ok"], EM_VIAGEM: ["Em viagem", "transito"], MANUTENCAO: ["Manutenção", "erro"],
 };

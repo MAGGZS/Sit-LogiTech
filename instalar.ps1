@@ -5,7 +5,8 @@
 # O que faz (sem precisar de administrador):
 #   1. confere se o Node.js está instalado (e instala pelo winget, se faltar);
 #   2. baixa o PostgreSQL 16 oficial (binários .zip da EnterpriseDB) para %USERPROFILE%\PostgreSQL16;
-#   3. cria o banco local sig_logitech e executa o script do Apêndice B (Executar codigo\banco_sig_logitech.sql).
+#   3. cria o banco local sig_logitech, executa o script do Apêndice B (Executar codigo\banco_sig_logitech.sql)
+#      e carrega os dados fictícios de demonstração (Dados\dados_ficticios.sql).
 # Pode rodar de novo sem problema: o que já estiver pronto é pulado.
 
 $ErrorActionPreference = "Stop"
@@ -18,6 +19,7 @@ $dados   = Join-Path $pg "data"
 $log     = Join-Path $pg "server.log"
 $zipUrl  = "https://get.enterprisedb.com/postgresql/postgresql-16.16-2-windows-x64-binaries.zip"
 $sql     = Join-Path $projeto "Executar codigo\banco_sig_logitech.sql"
+$ficticios = Join-Path $projeto "Dados\dados_ficticios.sql"
 
 function Passo($texto) { Write-Host ""; Write-Host "== $texto" -ForegroundColor Cyan }
 function Ok($texto)    { Write-Host "   $texto" -ForegroundColor Green }
@@ -76,6 +78,11 @@ if ($existe -ne "1") {
     & $psql -h localhost -U postgres -d sig_logitech -v ON_ERROR_STOP=1 -q -f $sql | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Falha ao executar o script SQL." }
     Ok "banco criado e script do Apendice B executado"
+    if (Test-Path $ficticios) {
+        & $psql -h localhost -U postgres -d sig_logitech -v ON_ERROR_STOP=1 -q -f $ficticios | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Falha ao carregar os dados ficticios." }
+        Ok "dados ficticios carregados"
+    }
 } else {
     Ok "banco ja existe"
 }
