@@ -1,0 +1,18 @@
+# Dados gerados ao usar o programa
+manifesto_triagem.txt
+
+# Arquivos intermediários de compilação
+*.obj
+*.pdb
+*.ilk
+
+# Documentos do trabalho (ficam fora do repositório)
+*.docx
+*.pdf
+~$*
+
+# Configuração local do editor/assistente
+.claude/
+
+# Executaveis compilados (o repositorio guarda apenas o codigo)
+*.exe
