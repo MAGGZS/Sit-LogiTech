@@ -6,7 +6,8 @@
 #   1. confere se o Node.js está instalado (e instala pelo winget, se faltar);
 #   2. baixa o PostgreSQL 16 oficial (binários .zip da EnterpriseDB) para %USERPROFILE%\PostgreSQL16;
 #   3. cria o banco local sig_logitech, executa o script do Apêndice B (Executar codigo\banco_sig_logitech.sql)
-#      e carrega os dados fictícios de demonstração (Dados\dados_ficticios.sql).
+#      e carrega os dados fictícios de demonstração (Dados\dados_ficticios.sql);
+#   4. preenche o manifesto do terminal de triagem com as encomendas EM_TRIAGEM, usando o triagem.exe.
 # Pode rodar de novo sem problema: o que já estiver pronto é pulado.
 
 $ErrorActionPreference = "Stop"
@@ -85,6 +86,14 @@ if ($existe -ne "1") {
     }
 } else {
     Ok "banco ja existe"
+}
+
+# ---------- 4. Manifesto do terminal de triagem ----------
+Passo "Manifesto do terminal de triagem"
+if (Test-Path (Join-Path $projeto "Executar codigo\triagem.exe")) {
+    & (Join-Path $projeto "Dados\carregar_manifesto.ps1")
+} else {
+    Write-Host "   triagem.exe ainda nao compilado. Depois de compilar, rode: .\Dados\carregar_manifesto.ps1"
 }
 
 if ($ligouAgora) { & (Join-Path $bin "pg_ctl.exe") -D $dados -m fast stop | Out-Null }

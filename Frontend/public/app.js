@@ -90,9 +90,11 @@ function desenharRelatorio() {
       <td>${local(e.doca, e.baia)}</td>
       <td class="num">${brl.format(e.valorFrete)}</td>
     </tr>`).join("");
-  const peso = lista.reduce((s, e) => s + e.pesoTaxavelKg, 0);
-  const receita = lista.reduce((s, e) => s + e.valorFrete, 0);
-  $("#totais").innerHTML = `Volumes: <b>${lista.length}</b> · Peso taxável total: <b>${kg(peso)}</b> · Receita: <b>${brl.format(receita)}</b>`;
+  // Totais impressos pelo próprio exibirRelatorio() do programa em C
+  const t = estado.totais;
+  $("#totais").innerHTML = t
+    ? `Volumes: <b>${t.volumes}</b> · Peso taxável total: <b>${kg(t.pesoTaxavelKg)}</b> · Receita: <b>${brl.format(t.receita)}</b>`
+    : "";
 }
 
 function aplicarEstado(novo) {

@@ -7,6 +7,7 @@ Projeto Integrado Multidisciplinar (PIM II, ADS): sistema de triagem e cubagem d
 | `Executar codigo/triagem.c` | Módulo de triagem em C (Apêndice A do trabalho), sem alterações |
 | `Executar codigo/banco_sig_logitech.sql` | Script do banco PostgreSQL (Apêndice B), sem alterações |
 | `Dados/dados_ficticios.sql` | Dados fictícios de demonstração (clientes, frota, viagens, 23 encomendas e histórico) |
+| `Dados/carregar_manifesto.ps1` | Preenche o manifesto do terminal de triagem com as encomendas em triagem, usando o `triagem.exe` |
 | `Frontend/` | Painel web: usa o `triagem.exe` para os cálculos e consulta o banco |
 | `Aplicativo/SIG-LogiTech.cpp` | Aplicativo que abre o painel numa janela própria, sem navegador |
 | `instalar.ps1` | Prepara um computador novo (Node.js + PostgreSQL + banco) |
@@ -33,7 +34,8 @@ Requisitos: Windows 10 ou 11, internet na primeira vez e um compilador C/C++
    ```
 
    Ele instala o Node.js (se faltar), baixa o PostgreSQL 16 oficial para `%USERPROFILE%\PostgreSQL16`
-   e cria o banco `sig_logitech` com o script do Apêndice B e os dados fictícios.
+   e cria o banco `sig_logitech` com o script do Apêndice B e os dados fictícios. Se o `triagem.exe` já estiver
+   compilado, também preenche o manifesto do terminal com os volumes em triagem.
 
 4. Abra o **`SIG-LogiTech.exe`**. Ele liga o banco e o servidor sozinho e desliga os dois quando a janela é fechada.
 
@@ -64,7 +66,8 @@ Resultado esperado: peso cubado 36,00 kg, frete R$ 137,00, doca 2, baia 1.
 
 `Dados/dados_ficticios.sql` complementa o banco com dados inventados para demonstração: 20 clientes,
 4 centros de distribuição, 6 motoristas, 6 veículos, 6 viagens (planejada, em trânsito, concluída e cancelada)
-e 23 encomendas com histórico de rastreio. O frete segue as regras do `triagem.c`. CPFs e CNPJs têm
+e 23 encomendas com histórico de rastreio. Peso cubado e frete são iguais aos que o `triagem.exe` calcula
+(inclusive o arredondamento em `float` do programa). CPFs e CNPJs têm
 dígito verificador inválido de propósito, para não coincidirem com documentos reais.
 
 O `instalar.ps1` carrega esses dados ao criar o banco. Para carregar num banco já existente
@@ -72,6 +75,13 @@ O `instalar.ps1` carrega esses dados ao criar o banco. Para carregar num banco j
 
 ```powershell
 & "$env:USERPROFILE\PostgreSQL16\pgsql\bin\psql.exe" -h localhost -U postgres -d sig_logitech -f Dados\dados_ficticios.sql
+```
+
+As 8 encomendas com status `EM_TRIAGEM` também aparecem na aba Terminal de triagem: o script abaixo digita cada
+uma no `triagem.exe` (opção [1]), que grava o `manifesto_triagem.txt`. Ele não faz nada se o manifesto já tiver dados.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Dados\carregar_manifesto.ps1
 ```
 
 ## Compilar

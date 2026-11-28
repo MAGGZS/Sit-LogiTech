@@ -10,14 +10,11 @@ const { spawn } = require("child_process");
 const PORTA = Number(process.env.PORT) || 3210;
 const PASTA_PROGRAMA = path.resolve(__dirname, "..", "Executar codigo");
 const EXE = path.join(PASTA_PROGRAMA, "triagem.exe");
-const MANIFESTO = path.join(PASTA_PROGRAMA, "manifesto_triagem.txt");
 // PostgreSQL instalado pelo instalar.ps1 em %USERPROFILE%\PostgreSQL16
 const PSQL = process.env.PSQL || path.join(require("os").homedir(), "PostgreSQL16", "pgsql", "bin", "psql.exe");
 const PUBLICO = path.join(__dirname, "public");
 
 const NUM_DOCAS = 4;
-const BAIAS_POR_DOCA = 5;
-const REGIOES = ["Sudeste", "Sul", "Centro-Oeste", "Norte/Nordeste"];
 
 // ---------- Programa em C ----------
 // Uma execucao por vez, para duas gravacoes nao disputarem o manifesto
@@ -43,31 +40,30 @@ function rodarTriagem(entrada) {
   });
 }
 
-function lerManifesto() {
-  if (!fs.existsSync(MANIFESTO)) return [];
-  return fs.readFileSync(MANIFESTO, "latin1").split(/\r?\n/).filter(Boolean).map((linha) => {
-    const c = linha.split(";");
-    return {
-      id: +c[0], codigoRastreio: c[1], pesoRealKg: +c[2],
-      comprimentoCm: +c[3], larguraCm: +c[4], alturaCm: +c[5],
-      pesoCubadoKg: +c[6], pesoTaxavelKg: +c[7], valorFrete: +c[8],
-      doca: +c[9], baia: +c[10], expedida: c[11] === "1",
-    };
-  });
-}
+// O painel mostra exatamente o que o programa imprime: opcao [2] (relatorio, com os totais
+// somados pelo proprio C) e opcao [3] (mapa das docas), depois [0] para sair.
+async function estadoTriagem() {
+  const saida = await executarTriagem(["2", "3", "0", ""].join("\n"));
 
-// Reconstroi o mapa como o carregarManifesto() do programa faz
-function montarMapa(lista) {
-  const mapa = Array.from({ length: NUM_DOCAS }, () => Array(BAIAS_POR_DOCA).fill(0));
-  for (const e of lista)
-    if (!e.expedida && e.doca >= 1 && e.doca <= NUM_DOCAS && e.baia >= 1 && e.baia <= BAIAS_POR_DOCA)
-      mapa[e.doca - 1][e.baia - 1] = e.id;
-  return mapa;
-}
+  const encomendas = [];
+  const linha = /^(\d+)\s+(\S{13})\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+D(\d+)-B(\d+)\s+([\d.]+)\r?$/gm;
+  for (const m of saida.matchAll(linha)) {
+    encomendas.push({
+      id: +m[1], codigoRastreio: m[2], pesoRealKg: m[3], pesoCubadoKg: m[4],
+      pesoTaxavelKg: m[5], doca: +m[6], baia: +m[7], valorFrete: m[8],
+    });
+  }
+  const t = saida.match(/Volumes: (\d+) \| Peso taxavel total: ([\d.]+) kg \| Receita: R\$ ([\d.]+)/);
+  const totais = t ? { volumes: +t[1], pesoTaxavelKg: t[2], receita: t[3] } : null;
 
-function estadoTriagem() {
-  const encomendas = lerManifesto();
-  return { regioes: REGIOES, encomendas, mapa: montarMapa(encomendas) };
+  const regioes = [];
+  const mapa = [];
+  for (const m of saida.matchAll(/^Doca (\d+) (.{15})\|(.*)\| \d+\/\d+\r?$/gm)) {
+    regioes.push(m[2].trim());
+    mapa.push([...m[3].matchAll(/LIVRE|#(\d+)/g)].map((c) => (c[1] ? +c[1] : 0)));
+  }
+  if (mapa.length === 0) throw new Error("Resposta inesperada do programa em C.");
+  return { regioes, encomendas, totais, mapa };
 }
 
 function numeroPositivo(v) {
@@ -214,14 +210,14 @@ function lerCorpo(req) {
 const servidor = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   try {
-    if (url.pathname === "/api/triagem" && req.method === "GET") return json(res, 200, estadoTriagem());
+    if (url.pathname === "/api/triagem" && req.method === "GET") return json(res, 200, await estadoTriagem());
     if (url.pathname === "/api/triagem/volume" && req.method === "POST") {
       const r = await cadastrar(await lerCorpo(req));
-      return json(res, 200, { ...r, estado: estadoTriagem() });
+      return json(res, 200, { ...r, estado: await estadoTriagem() });
     }
     if (url.pathname === "/api/triagem/expedir" && req.method === "POST") {
       const r = await expedir(await lerCorpo(req));
-      return json(res, 200, { ...r, estado: estadoTriagem() });
+      return json(res, 200, { ...r, estado: await estadoTriagem() });
     }
     if (url.pathname === "/api/banco" && req.method === "GET") return json(res, 200, await painelBanco());
     if (url.pathname === "/api/banco/rastreio" && req.method === "GET") {
