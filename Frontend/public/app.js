@@ -5,7 +5,7 @@ const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 const num = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const kg = (v) => `${num.format(Number(v))} kg`;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const posicao = (doca, baia) => `<span class="posicao">D${doca}-B${baia}</span>`;
+const local = (doca, baia) => `<span class="posicao">D${doca}-B${baia}</span>`;
 const id3 = (id) => String(id).padStart(3, "0");
 
 async function api(url, opcoes) {
@@ -36,7 +36,7 @@ abas.forEach((a, i) => {
   });
 });
 
-// ---------- Triagem ----------
+// ---------- Terminal de triagem ----------
 let estado = { regioes: [], encomendas: [], mapa: [] };
 let ultimaBaia = null;
 
@@ -46,19 +46,18 @@ function desenharOpcoesDoca() {
   caixa.innerHTML = estado.regioes.map((r, i) => `
     <label class="opcao-doca">
       <input type="radio" name="doca" value="${i + 1}" ${i === 0 ? "checked" : ""}>
-      <span>${esc(r)}<b>D${i + 1}</b></span>
+      <span>${i + 1}-${esc(r)}</span>
     </label>`).join("");
 }
 
+// [3] Mapa de ocupação das docas, como o exibirMapaDocas() do programa
 function desenharMapa() {
-  const porId = new Map(estado.encomendas.map((e) => [e.id, e]));
   $("#mapa").innerHTML = estado.mapa.map((baias, i) => {
     const ocupadas = baias.filter(Boolean).length;
     const celulas = baias.map((id, j) => {
-      if (!id) return `<div class="baia" title="Baia ${j + 1} livre">B${j + 1}</div>`;
+      if (!id) return `<div class="baia" title="Baia ${j + 1} livre">LIVRE</div>`;
       const nova = ultimaBaia && ultimaBaia.doca === i + 1 && ultimaBaia.baia === j + 1;
-      const codigo = porId.get(id)?.codigoRastreio || "";
-      return `<div class="baia ocupada${nova ? " nova" : ""}" title="Baia ${j + 1}: ${esc(codigo)}"><b>${id3(id)}</b><small>${esc(codigo)}</small></div>`;
+      return `<div class="baia ocupada${nova ? " nova" : ""}" title="Baia ${j + 1}: volume #${id3(id)}">#${id3(id)}</div>`;
     }).join("");
     return `
       <div class="doca">
@@ -72,19 +71,13 @@ function desenharMapa() {
   }).join("");
 }
 
+// [2] Relatório de encomendas triadas, como o exibirRelatorio() do programa
 function desenharRelatorio() {
   const lista = estado.encomendas;
-  const patio = lista.filter((e) => !e.expedida);
-  const ocupadas = estado.mapa.flat().filter(Boolean).length;
-  $("#r-patio").textContent = patio.length;
-  $("#r-livres").textContent = `${20 - ocupadas} de 20`;
-  $("#r-peso").textContent = kg(lista.reduce((s, e) => s + e.pesoTaxavelKg, 0));
-  $("#r-frete").textContent = brl.format(lista.reduce((s, e) => s + e.valorFrete, 0));
-  $("#contagem").textContent = lista.length ? `${lista.length} no manifesto · ${lista.length - patio.length} embarcadas` : "";
-
   const corpo = $("#tabela-relatorio tbody");
   if (!lista.length) {
-    corpo.innerHTML = `<tr><td colspan="8" class="vazio">Nenhuma encomenda triada ainda</td></tr>`;
+    corpo.innerHTML = `<tr><td colspan="7" class="vazio">Nenhuma encomenda triada</td></tr>`;
+    $("#totais").textContent = "";
     return;
   }
   corpo.innerHTML = lista.map((e) => `
@@ -94,10 +87,12 @@ function desenharRelatorio() {
       <td class="num">${num.format(e.pesoRealKg)}</td>
       <td class="num">${num.format(e.pesoCubadoKg)}</td>
       <td class="num">${num.format(e.pesoTaxavelKg)}</td>
-      <td>${posicao(e.doca, e.baia)}</td>
+      <td>${local(e.doca, e.baia)}</td>
       <td class="num">${brl.format(e.valorFrete)}</td>
-      <td>${e.expedida ? '<span class="status ok">Embarcada</span>' : '<span class="status triagem">No pátio</span>'}</td>
     </tr>`).join("");
+  const peso = lista.reduce((s, e) => s + e.pesoTaxavelKg, 0);
+  const receita = lista.reduce((s, e) => s + e.valorFrete, 0);
+  $("#totais").innerHTML = `Volumes: <b>${lista.length}</b> · Peso taxável total: <b>${kg(peso)}</b> · Receita: <b>${brl.format(receita)}</b>`;
 }
 
 function aplicarEstado(novo) {
@@ -111,30 +106,31 @@ function mostrarSaida(texto) {
   if (texto) $("#saida-terminal").textContent = texto.trim();
 }
 
-function mostrarResultado(codigo, x, pesoReal, dimensoes) {
+const gravado = (saida) => /Manifesto gravado em/.test(saida || "");
+
+// Resultado com os mesmos dados que o programa imprime após a aferição
+function mostrarResultado(codigo, x, saida) {
   const caixa = $("#resultado");
-  const criterio = x.pesoCubadoKg > pesoReal ? "cubado" : "real";
   caixa.innerHTML = `
     <div class="resultado">
       <div class="resultado-topo">
-        <div><strong>Volume alocado</strong><span>${esc(codigo)}</span></div>
-        ${posicao(x.doca, x.baia)}
+        <div><strong>Volume registrado</strong><span>${esc(codigo)}</span></div>
+        ${local(x.doca, x.baia)}
       </div>
       <dl>
-        <div><dt>Peso real</dt><dd>${kg(pesoReal)}</dd></div>
         <div><dt>Peso cubado</dt><dd>${kg(x.pesoCubadoKg)}</dd></div>
-        <div><dt>Peso taxável (${criterio})</dt><dd>${kg(x.pesoTaxavelKg)}</dd></div>
-        <div><dt>Dimensões</dt><dd>${esc(dimensoes)}</dd></div>
-        <div><dt>Destino</dt><dd>${esc(estado.regioes[x.doca - 1] || "")}</dd></div>
+        <div><dt>Taxável</dt><dd>${kg(x.pesoTaxavelKg)}</dd></div>
+        <div><dt>Doca e baia</dt><dd>Doca ${x.doca} (${esc(estado.regioes[x.doca - 1] || "")}), baia ${x.baia}</dd></div>
       </dl>
       <div class="frete"><span>Frete</span><b>${brl.format(x.valorFrete)}</b></div>
+      ${gravado(saida) ? '<p class="gravado">Manifesto gravado em manifesto_triagem.txt</p>' : ""}
     </div>`;
   caixa.hidden = false;
 }
 
 function mostrarErro(texto) {
   const caixa = $("#resultado");
-  caixa.innerHTML = `<p class="erro-triagem" role="alert">${esc(texto)}</p>`;
+  caixa.innerHTML = `<p class="erro-triagem" id="erro-volume" role="alert">${esc(texto)}</p>`;
   caixa.hidden = false;
 }
 
@@ -144,7 +140,7 @@ $("#form-volume").addEventListener("submit", async (ev) => {
   const dados = Object.fromEntries(new FormData(form));
   dados.codigoRastreio = dados.codigoRastreio.trim().toUpperCase();
 
-  // Mesmas regras que o programa em C aplica na leitura
+  // Mesmas regras de leitura do programa em C (UC01, fluxo alternativo 2a)
   let invalido = null;
   for (const campo of form.querySelectorAll("input[required]")) {
     const v = campo.value.trim().replace(",", ".");
@@ -154,8 +150,8 @@ $("#form-volume").addEventListener("submit", async (ev) => {
   }
   if (invalido) {
     mostrarErro(invalido.name === "codigoRastreio"
-      ? "O código de rastreio precisa ter 13 caracteres"
-      : "Peso e dimensões precisam ser maiores que zero");
+      ? "Código de rastreio inválido. Informe 13 caracteres, ex.: LT908172635BR"
+      : "Valor inválido. Informe um número maior que zero");
     invalido.focus();
     return;
   }
@@ -170,9 +166,7 @@ $("#form-volume").addEventListener("submit", async (ev) => {
     if (r.ok) {
       ultimaBaia = { doca: r.resultado.doca, baia: r.resultado.baia };
       aplicarEstado(r.estado);
-      const cm = (k) => num.format(Number(dados[k].replace(",", "."))).replace(/,00$/, "");
-      mostrarResultado(dados.codigoRastreio, r.resultado, Number(dados.pesoRealKg.replace(",", ".")),
-        `${cm("comprimentoCm")} × ${cm("larguraCm")} × ${cm("alturaCm")} cm`);
+      mostrarResultado(dados.codigoRastreio, r.resultado, r.saida);
       form.reset();
       form.querySelector(`input[name="doca"][value="${r.resultado.doca}"]`).checked = true;
     } else {
@@ -187,8 +181,9 @@ $("#form-volume").addEventListener("submit", async (ev) => {
   }
 });
 
+// [4] Expedir doca
 async function expedirDoca(doca, botao) {
-  if (!confirm(`Expedir a doca ${doca}? As baias ficam livres e os volumes passam a embarcados.`)) return;
+  if (!confirm(`Expedir a doca ${doca}? As baias serão liberadas após o embarque.`)) return;
   botao.disabled = true;
   try {
     const r = await api("/api/triagem/expedir", {
@@ -210,18 +205,9 @@ $("#mapa").addEventListener("click", (ev) => {
 
 api("/api/triagem").then(aplicarEstado).catch((e) => mostrarErro(e.message));
 
-// ---------- Banco ----------
-const NOMES_STATUS = {
-  EM_TRIAGEM: ["Em triagem", "triagem"], EM_TRANSITO: ["Em trânsito", "transito"], SAIU_PARA_ENTREGA: ["Saiu para entrega", "transito"], ENTREGUE: ["Entregue", "ok"],
-  PLANEJADA: ["Planejada", ""], CONCLUIDA: ["Concluída", "ok"], CANCELADA: ["Cancelada", "erro"],
-  DISPONIVEL: ["Disponível", "ok"], EM_VIAGEM: ["Em viagem", "transito"], MANUTENCAO: ["Manutenção", "erro"],
-};
-const status = (s) => {
-  const [nome, classe] = NOMES_STATUS[s] || [String(s).replace(/_/g, " ").toLowerCase(), ""];
-  return `<span class="status ${classe}">${esc(nome)}</span>`;
-};
-const nomeStatus = (s) => (NOMES_STATUS[s] || [s])[0];
-const dataHora = (s) => new Date(s.replace(" ", "T")).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+// ---------- Banco de dados ----------
+const status = (s) => `<span class="mono status-cod">${esc(s)}</span>`;
+const dataHora = (s) => esc(String(s).replace(/\.\d+$/, ""));
 
 async function carregarBanco() {
   const aviso = $("#aviso-banco");
@@ -233,33 +219,24 @@ async function carregarBanco() {
     $("#tabelas").innerHTML = d.tabelas.map((t) =>
       `<div><dt>${esc(t.tabela)}</dt><dd>${esc(t.registros)}</dd></div>`).join("");
 
-    $("#rotas").innerHTML = d.rotas.length ? d.rotas.map((r) => `
-      <div class="rota">
-        <div class="rota-trajeto">
-          <i class="ponto"></i><span>${esc(r.origem)}</span>
-          <i class="trilho"></i><span></span>
-          <i class="ponto fim"></i><span>${esc(r.destino)}</span>
-        </div>
-        <dl class="rota-numeros">
-          <div class="destaque"><dt>Faturamento</dt><dd>${brl.format(Number(r.faturamento))}</dd></div>
-          <div><dt>Volumes</dt><dd>${esc(r.volumes)}</dd></div>
-          <div><dt>Peso taxável</dt><dd>${kg(r.peso_taxavel_kg)}</dd></div>
-        </dl>
-      </div>`).join("") : `<p class="meta">Nenhuma encomenda embarcada em viagem</p>`;
+    $("#tabela-rotas tbody").innerHTML = d.rotas.map((r) => `
+      <tr>
+        <td>${esc(r.origem)}</td><td>${esc(r.destino)}</td><td class="num">${esc(r.volumes)}</td>
+        <td class="num">${num.format(r.peso_taxavel_kg)}</td><td class="num">${brl.format(Number(r.faturamento))}</td>
+      </tr>`).join("") || `<tr><td colspan="5" class="vazio">Nenhuma encomenda vinculada a viagem</td></tr>`;
 
     $("#tabela-encomendas tbody").innerHTML = d.encomendas.map((e) => `
       <tr>
         <td class="mono">${esc(e.cod_rastreio)}</td><td>${esc(e.remetente)}</td><td>${esc(e.destinatario)}</td>
         <td class="num">${num.format(e.peso_real_kg)}</td><td class="num">${num.format(e.peso_cubado_kg)}</td>
-        <td class="num">${brl.format(Number(e.valor_frete))}</td><td class="mono">D${esc(e.doca_alocada)}</td><td>${status(e.status_atual)}</td>
+        <td class="num">${brl.format(Number(e.valor_frete))}</td><td class="num">${esc(e.doca_alocada)}</td><td>${status(e.status_atual)}</td>
       </tr>`).join("") || `<tr><td colspan="8" class="vazio">Sem encomendas</td></tr>`;
 
     $("#tabela-viagens tbody").innerHTML = d.viagens.map((v) => `
       <tr>
-        <td class="mono">${id3(v.id_viagem)}</td><td>${esc(v.motorista)}</td>
-        <td><span class="mono">${esc(v.placa)}</span> <span class="meta">${esc(v.modelo)}</span></td>
-        <td>${esc(v.origem)} → ${esc(v.destino)}</td><td>${status(v.status_veiculo)}</td><td>${status(v.status_viagem)}</td>
-      </tr>`).join("") || `<tr><td colspan="6" class="vazio">Sem viagens</td></tr>`;
+        <td class="num">${esc(v.id_viagem)}</td><td>${esc(v.motorista)}</td><td class="mono">${esc(v.placa)}</td>
+        <td>${esc(v.origem)}</td><td>${esc(v.destino)}</td><td>${status(v.status_veiculo)}</td><td>${status(v.status_viagem)}</td>
+      </tr>`).join("") || `<tr><td colspan="7" class="vazio">Sem viagens</td></tr>`;
 
     rastrear();
   } catch (e) {
@@ -269,17 +246,20 @@ async function carregarBanco() {
   }
 }
 
+// Consulta 1 do Apêndice B
 async function rastrear() {
   const codigo = $("#campo-rastreio").value.trim().toUpperCase();
-  const lista = $("#linha-tempo");
+  const corpo = $("#tabela-rastreio tbody");
   try {
     const { eventos } = await api(`/api/banco/rastreio?codigo=${encodeURIComponent(codigo)}`);
-    lista.innerHTML = eventos.length ? eventos.map((ev) => `
-      <li><strong>${esc(nomeStatus(ev.status_evento))}</strong><span>${esc(ev.local_evento)}</span>
-        <time datetime="${esc(ev.data_hora_evento)}">${esc(dataHora(ev.data_hora_evento))}</time></li>`).join("")
-      : `<li class="vazio">Nenhum evento para ${esc(codigo)}</li>`;
+    corpo.innerHTML = eventos.length ? eventos.map((ev) => `
+      <tr>
+        <td class="mono">${esc(ev.cod_rastreio)}</td><td class="mono">${dataHora(ev.data_hora_evento)}</td>
+        <td>${esc(ev.local_evento)}</td><td>${status(ev.status_evento)}</td>
+      </tr>`).join("")
+      : `<tr><td colspan="4" class="vazio">Nenhum evento para ${esc(codigo)}</td></tr>`;
   } catch (e) {
-    lista.innerHTML = `<li class="vazio">${esc(e.message)}</li>`;
+    corpo.innerHTML = `<tr><td colspan="4" class="vazio">${esc(e.message)}</td></tr>`;
   }
 }
 $("#form-rastreio").addEventListener("submit", (ev) => { ev.preventDefault(); rastrear(); });

@@ -13,45 +13,41 @@
   <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
   <header class="topo">
-    <div class="marca"><strong>SIG-LogiTech</strong><span>LogiTech Express</span></div>
-    <nav class="abas" role="tablist" aria-label="Módulos">
-      <button role="tab" id="aba-triagem" aria-controls="painel-triagem" aria-selected="true">Triagem</button>
+    <div class="marca"><strong>SIG-LogiTech</strong><span>LogiTech Express Logística e Distribuição</span></div>
+    <nav class="abas" role="tablist" aria-label="Componentes implementados">
+      <button role="tab" id="aba-triagem" aria-controls="painel-triagem" aria-selected="true">Terminal de triagem</button>
       <button role="tab" id="aba-banco" aria-controls="painel-banco" aria-selected="false" tabindex="-1">Banco de dados</button>
     </nav>
   </header>
 
   <main id="conteudo">
-    <!-- ===== TRIAGEM ===== -->
+    <!-- ===== TERMINAL DE TRIAGEM (Apêndice A) ===== -->
     <section id="painel-triagem" role="tabpanel" aria-labelledby="aba-triagem">
       <div class="cabecalho-pagina">
         <div>
           <h1>Terminal de triagem</h1>
-          <p class="meta">triagem.exe · manifesto_triagem.txt</p>
+          <p class="meta">Módulo em C (Apêndice A) · triagem.exe · grava em manifesto_triagem.txt</p>
         </div>
+        <p class="meta nota-sinc">Processamento local no terminal. A sincronização com a nuvem foi especificada, mas não implementada no protótipo</p>
       </div>
-
-      <dl class="resumo" id="resumo">
-        <div><dt>No pátio</dt><dd id="r-patio">0</dd></div>
-        <div><dt>Baias livres</dt><dd id="r-livres">20 de 20</dd></div>
-        <div><dt>Peso taxável</dt><dd id="r-peso">0,00 kg</dd></div>
-        <div><dt>Frete no manifesto</dt><dd id="r-frete">R$ 0,00</dd></div>
-      </dl>
 
       <div class="grade-triagem">
         <div class="cartao">
-          <h2>Aferir volume</h2>
+          <div class="cabecalho-cartao">
+            <h2><span class="opcao">[1]</span> Aferir cubagem, calcular frete e alocar baia</h2>
+          </div>
           <form id="form-volume" novalidate>
-            <label class="campo">Código de rastreio
-              <input name="codigoRastreio" maxlength="13" autocomplete="off" spellcheck="false" placeholder="LT908172635BR" required class="mono">
+            <label class="campo">Código de rastreio (13 caracteres, ex.: LT908172635BR)
+              <input name="codigoRastreio" maxlength="13" autocomplete="off" spellcheck="false" required class="mono" aria-describedby="erro-volume">
             </label>
-            <label class="campo">Peso na balança (kg)
-              <input name="pesoRealKg" inputmode="decimal" placeholder="18,5" required>
+            <label class="campo">Peso real na balança (kg)
+              <input name="pesoRealKg" inputmode="decimal" required aria-describedby="erro-volume">
             </label>
             <fieldset class="dimensoes">
-              <legend>Dimensões (cm)</legend>
-              <label class="campo"><span>Comprimento</span><input name="comprimentoCm" inputmode="decimal" placeholder="60" required></label>
-              <label class="campo"><span>Largura</span><input name="larguraCm" inputmode="decimal" placeholder="50" required></label>
-              <label class="campo"><span>Altura</span><input name="alturaCm" inputmode="decimal" placeholder="40" required></label>
+              <legend>Dimensões</legend>
+              <label class="campo"><span>Comprimento (cm)</span><input name="comprimentoCm" inputmode="decimal" required aria-describedby="erro-volume"></label>
+              <label class="campo"><span>Largura (cm)</span><input name="larguraCm" inputmode="decimal" required aria-describedby="erro-volume"></label>
+              <label class="campo"><span>Altura (cm)</span><input name="alturaCm" inputmode="decimal" required aria-describedby="erro-volume"></label>
             </fieldset>
             <fieldset>
               <legend>Doca de destino</legend>
@@ -60,41 +56,48 @@
             <button type="submit" class="botao primario">Aferir e alocar</button>
           </form>
           <div id="resultado" aria-live="polite" hidden></div>
+          <dl class="regras">
+            <div><dt>Peso cubado</dt><dd>C × L × A (m³) × 300 kg/m³ <span>RN02</span></dd></div>
+            <div><dt>Peso taxável</dt><dd>maior entre peso real e cubado <span>RN01</span></dd></div>
+            <div><dt>Frete</dt><dd>taxa base da região + taxável × R$ 2,75 <span>RF03</span></dd></div>
+            <div><dt>Taxas base</dt><dd>Sudeste 25 · Sul 38 · Centro-Oeste 45 · Norte/Nordeste 62</dd></div>
+          </dl>
         </div>
 
         <div class="cartao cartao-mapa">
           <div class="cabecalho-cartao">
-            <h2>Docas</h2>
-            <span class="legenda"><i class="amostra"></i>Livre <i class="amostra ocupada"></i>Ocupada</span>
+            <h2><span class="opcao">[3]</span> Mapa de ocupação das docas (4x5)</h2>
+            <span class="meta"><span class="opcao">[4]</span> Expedir doca: libera as baias após o embarque</span>
           </div>
           <div id="mapa" class="mapa"></div>
         </div>
+
         <div class="cartao">
           <div class="cabecalho-cartao">
-            <h2>Encomendas triadas</h2>
-            <span class="meta" id="contagem"></span>
+            <h2><span class="opcao">[2]</span> Relatório de encomendas triadas</h2>
           </div>
           <div class="tabela-rolagem">
             <table id="tabela-relatorio">
-              <thead><tr><th>ID</th><th>Rastreio</th><th class="num">Peso real (kg)</th><th class="num">Cubado (kg)</th><th class="num">Taxável (kg)</th><th>Posição</th><th class="num">Frete</th><th>Situação</th></tr></thead>
+              <thead><tr><th>ID</th><th>Rastreio</th><th class="num">P. real</th><th class="num">P. cub</th><th class="num">Taxável</th><th>Local</th><th class="num">Frete</th></tr></thead>
               <tbody></tbody>
+              <tfoot><tr><td colspan="7" id="totais"></td></tr></tfoot>
             </table>
           </div>
         </div>
       </div>
 
       <details class="cartao terminal">
-        <summary>Saída do terminal</summary>
+        <summary>Saída do terminal (última execução do triagem.exe)</summary>
         <pre id="saida-terminal">Nenhuma execução nesta sessão</pre>
       </details>
     </section>
 
-    <!-- ===== BANCO ===== -->
+    <!-- ===== BANCO DE DADOS (Apêndice B) ===== -->
     <section id="painel-banco" role="tabpanel" aria-labelledby="aba-banco" hidden>
       <div class="cabecalho-pagina">
         <div>
           <h1>Banco de dados</h1>
-          <p class="meta">PostgreSQL 16 · sig_logitech · localhost:5432</p>
+          <p class="meta">Script SQL (Apêndice B) · PostgreSQL 16 · sig_logitech</p>
         </div>
       </div>
 
@@ -102,50 +105,64 @@
 
       <div class="cartao">
         <div class="cabecalho-cartao">
-          <h2>Tabelas</h2>
+          <h2>Parte 1 (DDL): tabelas em 3FN</h2>
           <span class="meta">registros por tabela</span>
         </div>
         <dl id="tabelas" class="tabelas"></dl>
       </div>
 
-      <div class="grade-banco">
-        <div class="cartao">
-          <div class="cabecalho-cartao">
-            <h2>Rastreio</h2>
-            <span class="meta">consulta 1 · Apêndice B</span>
-          </div>
-          <form id="form-rastreio" class="linha-busca">
-            <label class="oculto" for="campo-rastreio">Código de rastreio</label>
-            <input id="campo-rastreio" class="mono" maxlength="13" value="LT908172635BR" spellcheck="false">
-            <button type="submit" class="botao">Rastrear</button>
-          </form>
-          <ol id="linha-tempo" class="linha-tempo" aria-live="polite"></ol>
-        </div>
-
-        <div class="cartao">
-          <div class="cabecalho-cartao">
-            <h2>Faturamento por rota</h2>
-            <span class="meta">consulta 2</span>
-          </div>
-          <div id="rotas"></div>
-        </div>
-      </div>
-
       <div class="cartao">
-        <h2>Encomendas</h2>
+        <div class="cabecalho-cartao">
+          <h2>Consulta 1: histórico de rastreio exibido no portal público</h2>
+          <span class="meta">Parte 3 (DQL)</span>
+        </div>
+        <form id="form-rastreio" class="linha-busca">
+          <label class="oculto" for="campo-rastreio">Código de rastreio</label>
+          <input id="campo-rastreio" class="mono" maxlength="13" value="LT908172635BR" spellcheck="false">
+          <button type="submit" class="botao">Consultar</button>
+        </form>
         <div class="tabela-rolagem">
-          <table id="tabela-encomendas">
-            <thead><tr><th>Rastreio</th><th>Remetente</th><th>Destinatário</th><th class="num">Peso real (kg)</th><th class="num">Cubado (kg)</th><th class="num">Frete</th><th>Doca</th><th>Status</th></tr></thead>
+          <table id="tabela-rastreio" aria-live="polite">
+            <thead><tr><th>cod_rastreio</th><th>data_hora_evento</th><th>local_evento</th><th>status_evento</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
       </div>
 
       <div class="cartao">
-        <h2>Viagens</h2>
+        <div class="cabecalho-cartao">
+          <h2>Consulta 2: faturamento e peso taxável por rota (relatório gerencial)</h2>
+          <span class="meta">Parte 3 (DQL)</span>
+        </div>
+        <div class="tabela-rolagem">
+          <table id="tabela-rotas">
+            <thead><tr><th>origem</th><th>destino</th><th class="num">volumes</th><th class="num">peso_taxavel_kg</th><th class="num">faturamento</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cartao">
+        <div class="cabecalho-cartao">
+          <h2>tb_encomenda</h2>
+          <span class="meta">remetente e destinatário via tb_cliente</span>
+        </div>
+        <div class="tabela-rolagem">
+          <table id="tabela-encomendas">
+            <thead><tr><th>cod_rastreio</th><th>remetente</th><th>destinatário</th><th class="num">peso_real_kg</th><th class="num">peso_cubado_kg</th><th class="num">valor_frete</th><th class="num">doca_alocada</th><th>status_atual</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cartao">
+        <div class="cabecalho-cartao">
+          <h2>tb_viagem</h2>
+          <span class="meta">motorista, veículo e centros de distribuição</span>
+        </div>
         <div class="tabela-rolagem">
           <table id="tabela-viagens">
-            <thead><tr><th>Viagem</th><th>Motorista</th><th>Veículo</th><th>Rota</th><th>Status do veículo</th><th>Status da viagem</th></tr></thead>
+            <thead><tr><th class="num">id_viagem</th><th>motorista</th><th>placa</th><th>origem</th><th>destino</th><th>status_veiculo</th><th>status_viagem</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
